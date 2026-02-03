@@ -31,7 +31,7 @@ struct ExecutionView: View {
 
     @Environment(\.colorScheme) var colorScheme
 
-    private let nudgeInterval: TimeInterval = 15 * 60
+    private let nudgeInterval: TimeInterval = 15
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,7 +49,7 @@ struct ExecutionView: View {
             // 넛지 메시지
             if showNudge {
                 NudgeView(
-                    elapsedMinutes: Int(elapsedTime - lastMilestoneTime) / 60,
+                    elapsedMinutes: 60,
                     onRecord: {
                         showingMilestoneEntry = true
                         dismissNudge()

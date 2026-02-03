@@ -80,11 +80,3 @@ struct IconButtonStyle: View {
         )
     }
 }
-
-#Preview {
-    HStack(spacing: 12) {
-        IconButton(icon: "camera.fill", label: "촬영") {}
-        IconButtonStyle(icon: "photo.on.rectangle", label: "앨범")
-    }
-    .padding()
-}

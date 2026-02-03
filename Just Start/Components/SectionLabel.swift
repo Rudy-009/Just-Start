@@ -41,12 +41,3 @@ struct HeadlineSectionLabel: View {
             .foregroundColor(colorScheme == .dark ? .white : .black)
     }
 }
-
-#Preview {
-    VStack(alignment: .leading, spacing: 16) {
-        SectionLabel("사진", icon: "photo")
-        SectionLabel("메모", icon: "pencil")
-        HeadlineSectionLabel("실행의 흔적", icon: "clock.arrow.circlepath")
-    }
-    .padding()
-}

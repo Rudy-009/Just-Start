@@ -59,12 +59,3 @@ struct SecondaryButton: View {
         }
     }
 }
-
-#Preview {
-    VStack(spacing: 20) {
-        PrimaryButton("시작하기", icon: "arrow.right") {}
-        PrimaryButton("비활성화", isEnabled: false) {}
-        SecondaryButton(title: "나중에 하기") {}
-    }
-    .padding()
-}
