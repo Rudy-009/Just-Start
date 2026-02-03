@@ -34,130 +34,62 @@ struct ExecutionView: View {
     private let nudgeInterval: TimeInterval = 15 * 60
 
     var body: some View {
-        ZStack {
-            // 배경
-            (colorScheme == .dark ? Color.backgroundDark : Color.backgroundLight)
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                // 상단: 작업명
-                VStack(spacing: 8) {
-                    Text(sessionInfo.task)
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(colorScheme == .dark ? .white : .black)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .padding(.horizontal)
-                }
+        VStack(spacing: 0) {
+            // 상단: 작업명
+            TaskTitle(task: sessionInfo.task)
                 .padding(.top, 20)
 
-                Spacer()
+            Spacer()
 
-                // 중앙: 경과 시간
-                VStack(spacing: 16) {
-                    Text(formatElapsedTime(elapsedTime))
-                        .font(.system(size: 72, weight: .bold, design: .monospaced))
-                        .foregroundColor(colorScheme == .dark ? .white : .black)
+            // 중앙: 경과 시간
+            ElapsedTimeDisplay(time: elapsedTime)
 
-                    Text("경과 시간")
-                        .font(.subheadline)
-                        .foregroundColor(.gray)
-                }
+            Spacer()
 
-                Spacer()
-
-                // 넛지 메시지
-                if showNudge {
-                    NudgeView(
-                        elapsedMinutes: Int(elapsedTime - lastMilestoneTime) / 60,
-                        onRecord: {
-                            showingMilestoneEntry = true
-                            dismissNudge()
-                        },
-                        onDismiss: dismissNudge
-                    )
-                    .opacity(nudgeOpacity)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .padding(.horizontal)
-                    .padding(.bottom, 20)
-                }
-
-                // 마일스톤 퀵 버튼
-                Button(action: {
-                    showingMilestoneEntry = true
-                }) {
-                    HStack(spacing: 16) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title2)
-                        Text("마일스톤 기록하기")
-                            .font(.headline)
-                    }
-                    .foregroundColor(.backgroundDark)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .background(Color.primary)
-                    .cornerRadius(16)
-                }
-                .padding(.horizontal, 24)
-
-                // 마일스톤 카운트
-                if !milestones.isEmpty {
-                    Text("\(milestones.count)개의 마일스톤 기록됨")
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                        .padding(.top, 8)
-                }
-
-                Spacer()
-                    .frame(height: 30)
-
-                // 종료 버튼 (Long Press)
-                VStack(spacing: 8) {
-                    ZStack {
-                        // 배경 프로그레스
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.gray.opacity(0.2))
-                            .frame(height: 56)
-
-                        // 프로그레스 바
-                        GeometryReader { geometry in
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.red.opacity(0.6))
-                                .frame(width: geometry.size.width * finishProgress)
-                        }
-                        .frame(height: 56)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                        // 텍스트
-                        HStack {
-                            Image(systemName: "stop.fill")
-                            Text(isFinishPressed ? "계속 누르세요..." : "길게 눌러서 종료")
-                                .fontWeight(.semibold)
-                        }
-                        .foregroundColor(colorScheme == .dark ? .white : .black)
-                    }
-                    .frame(height: 56)
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { _ in
-                                if !isFinishPressed {
-                                    isFinishPressed = true
-                                    startFinishTimer()
-                                }
-                            }
-                            .onEnded { _ in
-                                cancelFinish()
-                            }
-                    )
-
-                    Text("Finish")
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
+            // 넛지 메시지
+            if showNudge {
+                NudgeView(
+                    elapsedMinutes: Int(elapsedTime - lastMilestoneTime) / 60,
+                    onRecord: {
+                        showingMilestoneEntry = true
+                        dismissNudge()
+                    },
+                    onDismiss: dismissNudge
+                )
+                .opacity(nudgeOpacity)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.horizontal)
+                .padding(.bottom, 20)
             }
+
+            // 마일스톤 퀵 버튼
+            PrimaryButton("마일스톤 기록하기", icon: "plus.circle.fill") {
+                showingMilestoneEntry = true
+            }
+            .padding(.horizontal, 24)
+
+            // 마일스톤 카운트
+            if !milestones.isEmpty {
+                Text("\(milestones.count)개의 마일스톤 기록됨")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+                    .padding(.top, 8)
+            }
+
+            Spacer()
+                .frame(height: 30)
+
+            // 종료 버튼 (Long Press)
+            LongPressFinishButton(
+                isPressed: $isFinishPressed,
+                progress: $finishProgress,
+                onStart: startFinishTimer,
+                onCancel: cancelFinish
+            )
+            .padding(.horizontal, 24)
+            .padding(.bottom, 40)
         }
+        .appBackground()
         .navigationBarBackButtonHidden(true)
         .onReceive(timer) { _ in
             elapsedTime += 1
@@ -173,19 +105,6 @@ struct ExecutionView: View {
                 }
             )
             .presentationDetents([.medium, .large])
-        }
-    }
-
-    // 경과 시간 포맷팅
-    private func formatElapsedTime(_ time: TimeInterval) -> String {
-        let hours = Int(time) / 3600
-        let minutes = (Int(time) % 3600) / 60
-        let seconds = Int(time) % 60
-
-        if hours > 0 {
-            return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            return String(format: "%02d:%02d", minutes, seconds)
         }
     }
 
@@ -244,6 +163,96 @@ struct ExecutionView: View {
 
         path.removeLast()
         path.append(result)
+    }
+}
+
+// MARK: - 작업명 타이틀
+struct TaskTitle: View {
+    let task: String
+
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        Text(task)
+            .font(.system(size: 24, weight: .bold))
+            .foregroundColor(colorScheme == .dark ? .white : .black)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .padding(.horizontal)
+    }
+}
+
+// MARK: - 경과 시간 표시
+struct ElapsedTimeDisplay: View {
+    let time: TimeInterval
+
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(TimeFormatter.formatElapsed(time))
+                .font(.system(size: 72, weight: .bold, design: .monospaced))
+                .foregroundColor(colorScheme == .dark ? .white : .black)
+
+            Text("경과 시간")
+                .font(.subheadline)
+                .foregroundColor(.gray)
+        }
+    }
+}
+
+// MARK: - 롱프레스 종료 버튼
+struct LongPressFinishButton: View {
+    @Binding var isPressed: Bool
+    @Binding var progress: CGFloat
+    let onStart: () -> Void
+    let onCancel: () -> Void
+
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                // 배경
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.gray.opacity(0.2))
+                    .frame(height: 56)
+
+                // 프로그레스 바
+                GeometryReader { geometry in
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.red.opacity(0.6))
+                        .frame(width: geometry.size.width * progress)
+                }
+                .frame(height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                // 텍스트
+                HStack {
+                    Image(systemName: "stop.fill")
+                    Text(isPressed ? "계속 누르세요..." : "길게 눌러서 종료")
+                        .fontWeight(.semibold)
+                }
+                .foregroundColor(colorScheme == .dark ? .white : .black)
+            }
+            .frame(height: 56)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        if !isPressed {
+                            isPressed = true
+                            onStart()
+                        }
+                    }
+                    .onEnded { _ in
+                        onCancel()
+                    }
+            )
+
+            Text("Finish")
+                .font(.caption)
+                .foregroundColor(.gray)
+        }
     }
 }
 
