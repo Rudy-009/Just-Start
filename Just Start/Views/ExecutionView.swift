@@ -8,6 +8,11 @@ import SwiftUI
 import PhotosUI
 import Combine
 
+// Deep Link 알림 이름
+extension Notification.Name {
+    static let openMilestoneEntry = Notification.Name("openMilestoneEntry")
+}
+
 struct ExecutionView: View {
     @Binding var path: NavigationPath
     let sessionInfo: SessionInfo
@@ -106,6 +111,35 @@ struct ExecutionView: View {
             )
             .presentationDetents([.medium, .large])
         }
+        .onAppear {
+            // Live Activity 시작
+            LiveActivityManager.shared.start(
+                task: sessionInfo.task,
+                startTime: sessionInfo.startTime
+            )
+        }
+        .onChange(of: showNudge) { _, newValue in
+            // 넛지 상태 업데이트
+            Task {
+                await LiveActivityManager.shared.update(
+                    showNudge: newValue,
+                    milestoneCount: milestones.count
+                )
+            }
+        }
+        .onChange(of: milestones.count) { _, newCount in
+            // 마일스톤 수 업데이트
+            Task {
+                await LiveActivityManager.shared.update(
+                    showNudge: showNudge,
+                    milestoneCount: newCount
+                )
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openMilestoneEntry)) { _ in
+            // Deep Link로 마일스톤 입력 열기
+            showingMilestoneEntry = true
+        }
     }
 
     // 넛지 체크
@@ -153,6 +187,11 @@ struct ExecutionView: View {
     // 세션 종료
     private func finishSession() {
         timer.upstream.connect().cancel()
+
+        // Live Activity 종료
+        Task {
+            await LiveActivityManager.shared.end()
+        }
 
         let result = SessionResult(
             task: sessionInfo.task,
@@ -262,6 +301,10 @@ struct NudgeView: View {
     let onRecord: () -> Void
     let onDismiss: () -> Void
 
+    // 메시지 상태 (60초마다 변경)
+    @State private var currentMessage: String = ""
+    @State private var lastMessageMinute: Int = -1
+
     @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
@@ -277,7 +320,7 @@ struct NudgeView: View {
                 }
             }
 
-            Text(nudgeMessage)
+            Text(currentMessage)
                 .font(.subheadline)
                 .foregroundColor(colorScheme == .dark ? .white : .black)
                 .multilineTextAlignment(.leading)
@@ -304,9 +347,24 @@ struct NudgeView: View {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(Color.primary.opacity(0.3), lineWidth: 1)
         )
+        .onAppear {
+            updateMessageIfNeeded()
+        }
+        .onChange(of: elapsedMinutes) { _, newValue in
+            updateMessageIfNeeded()
+        }
     }
 
-    private var nudgeMessage: String {
+    // 60초(1분) 간격으로 메시지 변경
+    private func updateMessageIfNeeded() {
+        let currentMinute = elapsedMinutes
+        if currentMinute != lastMessageMinute {
+            lastMessageMinute = currentMinute
+            currentMessage = generateMessage()
+        }
+    }
+
+    private func generateMessage() -> String {
         let messages = [
             "벌써 \(elapsedMinutes)분이 흘렀네요! 지금 무엇을 하고 있나요?",
             "작은 흔적을 하나 남겨볼까요?",
